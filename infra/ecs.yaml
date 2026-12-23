@@ -1,0 +1,69 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+Description: NetGeo ECS cluster and Fargate task definition
+
+Parameters:
+  RepositoryUri:
+    Type: String
+    Description: NetGeo ECR repository URI
+
+  ImageTag:
+    Type: String
+    Default: v1
+    Description: Docker image tag to run
+
+Resources:
+  NetGeoCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: NetGeo-Cluster
+
+  NetGeoLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecs/netgeo
+      RetentionInDays: 7
+
+  NetGeoTaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+
+  NetGeoTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: NetGeo
+      Cpu: '256'
+      Memory: '512'
+      NetworkMode: awsvpc
+      RequiresCompatibilities:
+        - FARGATE
+      ExecutionRoleArn: !GetAtt NetGeoTaskExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: netgeo
+          Image: !Sub '${RepositoryUri}:${ImageTag}'
+          Essential: true
+          PortMappings:
+            - ContainerPort: 8080
+              Protocol: tcp
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref NetGeoLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: netgeo
+
+Outputs:
+  ClusterName:
+    Value: !Ref NetGeoCluster
+
+  TaskDefinitionArn:
+    Value: !Ref NetGeoTaskDefinition

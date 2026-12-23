@@ -38,4 +38,6 @@ app.MapGet("/api/geo", async (string? ip, IHttpClientFactory clients) =>
             statusCode: 502);
     }
 });
+app.MapGet("/health", () =>
+Results.Ok(new { status = "Healthy" }));
 app.Run();

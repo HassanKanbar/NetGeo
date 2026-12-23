@@ -1,0 +1,23 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+Description: NetGeo container image repository
+
+Resources:
+  NetGeoRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: netgeo
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      EncryptionConfiguration:
+        EncryptionType: AES256
+
+Outputs:
+  RepositoryUri:
+    Description: URI of the NetGeo ECR repository
+    Value: !GetAtt NetGeoRepository.RepositoryUri
+
+  RepositoryArn:
+    Description: ARN of the NetGeo ECR repository
+    Value: !GetAtt NetGeoRepository.Arn

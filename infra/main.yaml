@@ -1,0 +1,78 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+Description: NetGeo root infrastructure template
+
+Parameters:
+  TemplateBucket:
+    Type: String
+    Description: S3 bucket containing the nested CloudFormation templates
+
+  TemplatePrefix:
+    Type: String
+    Default: infra
+    Description: S3 folder containing the templates
+
+Resources:
+  ECRStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub
+        - 'https://${Bucket}.s3.${AWS::Region}.${AWS::URLSuffix}/${Prefix}/ecr.yaml'
+        - Bucket: !Ref TemplateBucket
+          Prefix: !Ref TemplatePrefix
+
+  NetworkStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub
+        - 'https://${Bucket}.s3.${AWS::Region}.${AWS::URLSuffix}/${Prefix}/network.yaml'
+        - Bucket: !Ref TemplateBucket
+          Prefix: !Ref TemplatePrefix
+
+  ECSStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub
+        - 'https://${Bucket}.s3.${AWS::Region}.${AWS::URLSuffix}/${Prefix}/ecs.yaml'
+        - Bucket: !Ref TemplateBucket
+          Prefix: !Ref TemplatePrefix
+      Parameters:
+        RepositoryUri: !GetAtt ECRStack.Outputs.RepositoryUri
+        ImageTag: v1
+
+  LoadBalancerStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub
+        - 'https://${Bucket}.s3.${AWS::Region}.${AWS::URLSuffix}/${Prefix}/load-balancer.yaml'
+        - Bucket: !Ref TemplateBucket
+          Prefix: !Ref TemplatePrefix
+      Parameters:
+        VpcId: !GetAtt NetworkStack.Outputs.VpcId
+        PublicSubnet1: !GetAtt NetworkStack.Outputs.PublicSubnet1
+        PublicSubnet2: !GetAtt NetworkStack.Outputs.PublicSubnet2
+
+  ECSServiceStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn:
+      - LoadBalancerStack
+    Properties:
+      TemplateURL: !Sub
+        - 'https://${Bucket}.s3.${AWS::Region}.${AWS::URLSuffix}/${Prefix}/ecs-service.yaml'
+        - Bucket: !Ref TemplateBucket
+          Prefix: !Ref TemplatePrefix
+      Parameters:
+        ClusterName: !GetAtt ECSStack.Outputs.ClusterName
+        TaskDefinitionArn: !GetAtt ECSStack.Outputs.TaskDefinitionArn
+        PublicSubnet1: !GetAtt NetworkStack.Outputs.PublicSubnet1
+        PublicSubnet2: !GetAtt NetworkStack.Outputs.PublicSubnet2
+        TargetGroupArn: !GetAtt LoadBalancerStack.Outputs.TargetGroupArn
+        ALBSecurityGroupId: !GetAtt LoadBalancerStack.Outputs.ALBSecurityGroupId
+        VpcId: !GetAtt NetworkStack.Outputs.VpcId
+
+Outputs:
+  NetGeoURL:
+    Description: Public URL of the NetGeo application
+    Value: !Sub
+      - 'http://${DNSName}'
+      - DNSName: !GetAtt LoadBalancerStack.Outputs.LoadBalancerDNS

@@ -1,0 +1,66 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+Description: NetGeo ECS Fargate service
+
+Parameters:
+  ClusterName:
+    Type: String
+
+  TaskDefinitionArn:
+    Type: String
+
+  PublicSubnet1:
+    Type: AWS::EC2::Subnet::Id
+
+  PublicSubnet2:
+    Type: AWS::EC2::Subnet::Id
+
+  TargetGroupArn:
+    Type: String
+
+  ALBSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+
+Resources:
+  NetGeoECSSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow NetGeo traffic from the ALB only
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          SourceSecurityGroupId: !Ref ALBSecurityGroupId
+
+  NetGeoService:
+    Type: AWS::ECS::Service
+    Properties:
+      ServiceName: NetGeo-Service
+      Cluster: !Ref ClusterName
+      TaskDefinition: !Ref TaskDefinitionArn
+      DesiredCount: 1
+      LaunchType: FARGATE
+      HealthCheckGracePeriodSeconds: 60
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          Subnets:
+            - !Ref PublicSubnet1
+            - !Ref PublicSubnet2
+          SecurityGroups:
+            - !Ref NetGeoECSSecurityGroup
+      LoadBalancers:
+        - ContainerName: netgeo
+          ContainerPort: 8080
+          TargetGroupArn: !Ref TargetGroupArn
+
+Outputs:
+  ServiceName:
+    Value: !GetAtt NetGeoService.Name
+
+  ECSSecurityGroupId:
+    Value: !Ref NetGeoECSSecurityGroup
